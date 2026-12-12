@@ -32,6 +32,8 @@ jobs:
           digest="$(sha256sum "$subject" | awk '{print $1}')"
           mv "sha256:${digest}.jsonl" probe.tar.gz.attestation.jsonl
           gh release create "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --target "${GITHUB_SHA}" \
             "$subject" \
             probe.tar.gz.attestation.jsonl \
             --title "${GITHUB_REF_NAME}" \
