@@ -44,8 +44,13 @@ jobs:
     if: ${{ !startsWith(github.ref_name, 'v0.0.') }}
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the tagged bytes
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Fetch the SHA-256 tag
+        run: |
+          set -eu
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}"
+          git fetch --depth=1 origin "refs/tags/${GITHUB_REF_NAME}"
+          git checkout --detach FETCH_HEAD
       - name: Attest the installation bundle
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
