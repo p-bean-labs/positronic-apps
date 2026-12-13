@@ -11,7 +11,8 @@ permissions:
   attestations: write
 
 jobs:
-  attest:
+  probe:
+    if: startsWith(github.ref_name, 'v0.0.')
     runs-on: ubuntu-latest
     steps:
       - name: Write the probe archive
@@ -38,3 +39,38 @@ jobs:
             probe.tar.gz.attestation.jsonl \
             --title "${GITHUB_REF_NAME}" \
             --notes "Offline attestation probe for the Percival installer. Not a product release."
+
+  release:
+    if: ${{ !startsWith(github.ref_name, 'v0.0.') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the tagged bytes
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Attest the installation bundle
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: releases/${{ github.ref_name }}/percival-install-bundle.tar.gz
+      - name: Publish the release assets and the Sigstore bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          dir="releases/${GITHUB_REF_NAME}"
+          subject="${dir}/percival-install-bundle.tar.gz"
+          test -f "$subject"
+          test -f "${dir}/install-percival.sh"
+          test -f "${dir}/install-percival.ps1"
+          test -f "${dir}/INSTRUCTIONS.md"
+          gh attestation download "$subject" --repo "${GITHUB_REPOSITORY}"
+          digest="$(sha256sum "$subject" | awk '{print $1}')"
+          mv "sha256:${digest}.jsonl" percival-install-bundle.tar.gz.attestation.jsonl
+          gh release create "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --target "${GITHUB_SHA}" \
+            "$subject" \
+            "${dir}/install-percival.sh" \
+            "${dir}/install-percival.ps1" \
+            "${dir}/INSTRUCTIONS.md" \
+            percival-install-bundle.tar.gz.attestation.jsonl \
+            --title "Percival ${GITHUB_REF_NAME}" \
+            --notes-file "${dir}/INSTRUCTIONS.md"
